@@ -1,7 +1,11 @@
 
 import os
+from datetime import datetime, date, timedelta, time
+from zoneinfo import ZoneInfo
+
 import pandas as pd
 import streamlit as st
+
 
 # --------------------------------------------------
 # PAGE CONFIGURATION
@@ -14,6 +18,10 @@ st.set_page_config(
 )
 
 ORDERS_FILE = "orders.csv"
+INDIA_TZ = ZoneInfo("Asia/Kolkata")
+
+OPEN_TIME = time(7, 30)
+CLOSE_TIME = time(23, 30)
 
 COLUMNS = [
     "OrderID",
@@ -24,8 +32,44 @@ COLUMNS = [
     "TotalAmount",
     "PaymentMethod",
     "PaymentStatus",
-    "DeliveryStatus"
+    "DeliveryStatus",
+    "OrderDateTime",
+    "OrderForDate",
+    "PaymentDueDate"
 ]
+
+
+# --------------------------------------------------
+# DATE AND ORDERING FUNCTIONS
+# --------------------------------------------------
+
+def current_india_time():
+    return datetime.now(INDIA_TZ)
+
+
+def ordering_is_open():
+    current_time = current_india_time().time()
+
+    return OPEN_TIME <= current_time <= CLOSE_TIME
+
+
+def next_delivery_date():
+    return current_india_time().date() + timedelta(days=1)
+
+
+def payment_reminder(order):
+    due_date = str(order.get("PaymentDueDate", "")).strip()
+
+    if not due_date:
+        due_date = "tomorrow"
+
+    return (
+        "📢 PARENT PAYMENT REMINDER\n\n"
+        "Your child has placed a breakfast pre-order and "
+        "will receive the food as scheduled, even if payment "
+        "is still pending.\n\n"
+        f"Please complete the pending payment by {due_date}."
+    )
 
 
 # --------------------------------------------------
@@ -176,200 +220,270 @@ elif st.session_state.page == "student":
 
     with tab_order:
 
-        st.subheader("Student Details")
+        st.subheader("📅 Next-Day Breakfast Pre-Order")
 
-        name = st.text_input("Student Name")
+        current_time = current_india_time()
+        delivery_date = next_delivery_date()
 
-        class_name = st.selectbox(
-            "Class",
-            ["6", "7", "8", "9", "10", "11", "12"]
+        st.info(
+            f"Orders placed now are for {delivery_date.strftime('%d-%m-%Y')}."
         )
 
-        section = st.selectbox(
-            "Section",
-            ["A", "B", "C", "D"]
+        st.write(
+            "**Ordering hours: 7:30 AM – 11:30 PM**"
         )
 
-        roll_no = st.text_input("Roll Number")
+        if ordering_is_open():
 
-        if st.button("Continue"):
+            st.success("🟢 Ordering is currently OPEN.")
 
-            if not name.strip() or not roll_no.strip():
+        else:
 
-                st.warning(
-                    "Please enter both Student Name and Roll Number."
-                )
+            st.error("🔴 Ordering is currently CLOSED.")
 
-            else:
-
-                st.session_state.student_profile = {
-                    "name": name.strip(),
-                    "class_section": f"{class_name}-{section}",
-                    "roll_no": roll_no.strip()
-                }
-
-                st.session_state.student_details_done = True
-
-                st.rerun()
-
-        # ------------------------------------------
-        # BREAKFAST MENU
-        # ------------------------------------------
-
-        if st.session_state.student_details_done:
-
-            profile = st.session_state.student_profile
-
-            st.success(f"Welcome {profile['name']}!")
-
-            st.subheader("🍽️ Breakfast Menu")
-
-            burrito_classic = st.number_input(
-                "🌯 Classic Veg Burrito (₹45)",
-                min_value=0,
-                value=0,
-                step=1
+            st.write(
+                "Please come back between 7:30 AM and 11:30 PM "
+                "to place your order for the next day."
             )
 
-            burrito_paneer = st.number_input(
-                "🌯 Paneer Burrito (₹55)",
-                min_value=0,
-                value=0,
-                step=1
+        st.markdown("---")
+
+        if ordering_is_open():
+
+            st.subheader("Student Details")
+
+            name = st.text_input("Student Name")
+
+            class_name = st.selectbox(
+                "Class",
+                ["6", "7", "8", "9", "10", "11", "12"]
             )
 
-            sandwich_classic = st.number_input(
-                "🥪 Classic Veg Sandwich (₹25)",
-                min_value=0,
-                value=0,
-                step=1
+            section = st.selectbox(
+                "Section",
+                ["A", "B", "C", "D"]
             )
 
-            sandwich_cheese = st.number_input(
-                "🥪 Cheese Sandwich (₹35)",
-                min_value=0,
-                value=0,
-                step=1
-            )
+            roll_no = st.text_input("Roll Number")
 
-            cake_choco = st.number_input(
-                "🍰 Chocolate Cake Pop (₹20)",
-                min_value=0,
-                value=0,
-                step=1
-            )
+            if st.button("Continue"):
 
-            cake_vanilla = st.number_input(
-                "🍰 Vanilla Cake Pop (₹20)",
-                min_value=0,
-                value=0,
-                step=1
-            )
+                if not name.strip() or not roll_no.strip():
 
-            juice_orange = st.number_input(
-                "🥤 Orange Juice (₹25)",
-                min_value=0,
-                value=0,
-                step=1
-            )
-
-            juice_watermelon = st.number_input(
-                "🥤 Watermelon Juice (₹25)",
-                min_value=0,
-                value=0,
-                step=1
-            )
-
-            # ITEM QUANTITIES AND PRICES
-
-            menu_counts = {
-                "Classic Veg Burrito": (burrito_classic, 45),
-                "Paneer Burrito": (burrito_paneer, 55),
-                "Classic Veg Sandwich": (sandwich_classic, 25),
-                "Cheese Sandwich": (sandwich_cheese, 35),
-                "Chocolate Cake Pop": (cake_choco, 20),
-                "Vanilla Cake Pop": (cake_vanilla, 20),
-                "Orange Juice": (juice_orange, 25),
-                "Watermelon Juice": (juice_watermelon, 25)
-            }
-
-            total = sum(
-                qty * price
-                for qty, price in menu_counts.values()
-            )
-
-            items_summary = ", ".join(
-                f"{item} x{qty}"
-                for item, (qty, _) in menu_counts.items()
-                if qty > 0
-            )
-
-            st.markdown("---")
-
-            st.subheader(f"💰 Total Amount: ₹{total}")
-
-            st.info("💵 Payment Method: Cash Only")
-
-            if st.button("✅ Place Order"):
-
-                if total == 0:
-
-                    st.error(
-                        "Please select at least one item before placing an order."
+                    st.warning(
+                        "Please enter both Student Name and Roll Number."
                     )
 
                 else:
 
-                    orders_df = load_orders()
+                    st.session_state.student_profile = {
+                        "name": name.strip(),
+                        "class_section": f"{class_name}-{section}",
+                        "roll_no": roll_no.strip()
+                    }
 
-                    order_id = next_order_id(orders_df)
+                    st.session_state.student_details_done = True
 
-                    new_row = pd.DataFrame([{
-                        "OrderID": order_id,
-                        "StudentName": profile["name"],
-                        "ClassSection": profile["class_section"],
-                        "RollNo": profile["roll_no"],
-                        "Items": items_summary,
-                        "TotalAmount": total,
-                        "PaymentMethod": "Cash",
-                        "PaymentStatus": "PAYMENT PENDING",
-                        "DeliveryStatus": "PENDING"
-                    }])
+                    st.rerun()
 
-                    updated_df = pd.concat(
-                        [orders_df, new_row],
-                        ignore_index=True
-                    )
+            # --------------------------------------
+            # BREAKFAST MENU
+            # --------------------------------------
 
-                    save_orders(updated_df)
+            if st.session_state.student_details_done:
 
-                    st.success(
-                        f"🎉 Order Placed Successfully! Your Order ID is {order_id}"
-                    )
+                profile = st.session_state.student_profile
 
-                    st.write(f"**Student:** {profile['name']}")
-                    st.write(f"**Class:** {profile['class_section']}")
-                    st.write(f"**Items:** {items_summary}")
-                    st.write(f"**Total Amount:** ₹{total}")
-                    st.write("**Payment Method:** Cash")
+                st.success(f"Welcome {profile['name']}!")
 
-                    st.warning("⏳ PAYMENT PENDING")
+                st.subheader("🍽️ Breakfast Menu")
 
-                    st.write(
-                        "Please bring the cash amount or pay at the counter."
-                    )
+                burrito_classic = st.number_input(
+                    "🌯 Classic Veg Burrito (₹45)",
+                    min_value=0,
+                    value=0,
+                    step=1
+                )
 
-                    st.info(
-                        f"Your Order ID: **{order_id}**"
-                    )
+                burrito_paneer = st.number_input(
+                    "🌯 Paneer Burrito (₹55)",
+                    min_value=0,
+                    value=0,
+                    step=1
+                )
 
-                    st.write(
-                        "Keep your Order ID safe. You will need it "
-                        "along with your Roll Number to check your order."
-                    )
+                sandwich_classic = st.number_input(
+                    "🥪 Classic Veg Sandwich (₹25)",
+                    min_value=0,
+                    value=0,
+                    step=1
+                )
+
+                sandwich_cheese = st.number_input(
+                    "🥪 Cheese Sandwich (₹35)",
+                    min_value=0,
+                    value=0,
+                    step=1
+                )
+
+                cake_choco = st.number_input(
+                    "🍰 Chocolate Cake Pop (₹20)",
+                    min_value=0,
+                    value=0,
+                    step=1
+                )
+
+                cake_vanilla = st.number_input(
+                    "🍰 Vanilla Cake Pop (₹20)",
+                    min_value=0,
+                    value=0,
+                    step=1
+                )
+
+                juice_orange = st.number_input(
+                    "🥤 Orange Juice (₹25)",
+                    min_value=0,
+                    value=0,
+                    step=1
+                )
+
+                juice_watermelon = st.number_input(
+                    "🥤 Watermelon Juice (₹25)",
+                    min_value=0,
+                    value=0,
+                    step=1
+                )
+
+                menu_counts = {
+                    "Classic Veg Burrito": (burrito_classic, 45),
+                    "Paneer Burrito": (burrito_paneer, 55),
+                    "Classic Veg Sandwich": (sandwich_classic, 25),
+                    "Cheese Sandwich": (sandwich_cheese, 35),
+                    "Chocolate Cake Pop": (cake_choco, 20),
+                    "Vanilla Cake Pop": (cake_vanilla, 20),
+                    "Orange Juice": (juice_orange, 25),
+                    "Watermelon Juice": (juice_watermelon, 25)
+                }
+
+                total = sum(
+                    qty * price
+                    for qty, price in menu_counts.values()
+                )
+
+                items_summary = ", ".join(
+                    f"{item} x{qty}"
+                    for item, (qty, _) in menu_counts.items()
+                    if qty > 0
+                )
+
+                st.markdown("---")
+
+                st.subheader(f"💰 Total Amount: ₹{total}")
+
+                st.info("💵 Payment Method: Cash Only")
+
+                st.caption(
+                    "You will receive your pre-ordered food even if "
+                    "payment is pending. Please pay by the due date."
+                )
+
+                if st.button("✅ Place Order"):
+
+                    # Check the time again when the button is clicked
+                    if not ordering_is_open():
+
+                        st.error(
+                            "Ordering has closed. Please try again "
+                            "tomorrow after 7:30 AM."
+                        )
+
+                    elif total == 0:
+
+                        st.error(
+                            "Please select at least one item."
+                        )
+
+                    else:
+
+                        orders_df = load_orders()
+
+                        order_id = next_order_id(orders_df)
+
+                        order_now = current_india_time()
+
+                        order_delivery_date = (
+                            order_now.date() + timedelta(days=1)
+                        )
+
+                        new_row = pd.DataFrame([{
+                            "OrderID": order_id,
+                            "StudentName": profile["name"],
+                            "ClassSection": profile["class_section"],
+                            "RollNo": profile["roll_no"],
+                            "Items": items_summary,
+                            "TotalAmount": total,
+                            "PaymentMethod": "Cash",
+                            "PaymentStatus": "PAYMENT PENDING",
+                            "DeliveryStatus": "PENDING",
+                            "OrderDateTime": order_now.strftime(
+                                "%Y-%m-%d %H:%M:%S"
+                            ),
+                            "OrderForDate": order_delivery_date.isoformat(),
+                            "PaymentDueDate": order_delivery_date.strftime(
+                                "%d-%m-%Y"
+                            )
+                        }])
+
+                        updated_df = pd.concat(
+                            [orders_df, new_row],
+                            ignore_index=True
+                        )
+
+                        save_orders(updated_df)
+
+                        st.success(
+                            f"🎉 Order Placed Successfully! "
+                            f"Order ID: {order_id}"
+                        )
+
+                        st.write(
+                            f"**Breakfast Date:** "
+                            f"{order_delivery_date.strftime('%d-%m-%Y')}"
+                        )
+
+                        st.write(f"**Items:** {items_summary}")
+                        st.write(f"**Total Amount:** ₹{total}")
+                        st.write("**Payment Method:** Cash")
+
+                        st.warning("⏳ PAYMENT PENDING")
+
+                        st.success(
+                            "🍽️ Your pre-ordered food will be provided "
+                            "even if payment is pending."
+                        )
+
+                        st.info(
+                            "📢 PARENT PAYMENT REMINDER\n\n"
+                            "Your child has placed a breakfast pre-order. "
+                            "The food will be provided as scheduled. "
+                            "Please complete the pending payment by "
+                            f"{order_delivery_date.strftime('%d-%m-%Y')}."
+                        )
+
+                        st.write(
+                            f"**Your Order ID: {order_id}**"
+                        )
+
+                        st.caption(
+                            "Keep your Order ID and Roll Number safe "
+                            "to check your order status."
+                        )
+
+        # Ordering closed message is shown above.
+        # Existing orders can still be checked in the other tab.
 
     # ----------------------------------------------
-    # CHECK ORDER STATUS - PRIVATE LOOKUP
+    # CHECK ORDER STATUS
     # ----------------------------------------------
 
     with tab_status:
@@ -426,13 +540,14 @@ elif st.session_state.page == "student":
 
                 else:
 
-                    order = matches.iloc[0]
+                    order = matches.iloc[-1]
 
                     st.success("✅ Order Found!")
 
                     st.write(f"**Order ID:** {order['OrderID']}")
                     st.write(f"**Student Name:** {order['StudentName']}")
                     st.write(f"**Class:** {order['ClassSection']}")
+                    st.write(f"**Breakfast Date:** {order['OrderForDate']}")
                     st.write(f"**Items:** {order['Items']}")
                     st.write(
                         f"**Total Amount:** ₹{int(order['TotalAmount'])}"
@@ -440,7 +555,7 @@ elif st.session_state.page == "student":
 
                     st.markdown("---")
 
-                    st.write("### 💵 Payment Status")
+                    st.subheader("💵 Payment Status")
 
                     if order["PaymentStatus"] == "PAID":
 
@@ -450,7 +565,9 @@ elif st.session_state.page == "student":
 
                         st.warning("⏳ PAYMENT PENDING")
 
-                    st.write("### 📦 Delivery Status")
+                        st.info(payment_reminder(order))
+
+                    st.subheader("📦 Delivery Status")
 
                     if order["DeliveryStatus"] == "DELIVERED":
 
@@ -568,10 +685,7 @@ elif st.session_state.page == "admin":
 
         c1, c2, c3 = st.columns(3)
 
-        c1.metric(
-            "Total Orders",
-            str(total_orders)
-        )
+        c1.metric("Total Orders", str(total_orders))
 
         c2.metric(
             "Collected Revenue (PAID)",
@@ -635,7 +749,9 @@ elif st.session_state.page == "admin":
 
         else:
 
-            pending_options = pending_df["OrderID"].astype(str).tolist()
+            pending_options = (
+                pending_df["OrderID"].astype(str).tolist()
+            )
 
             pending_lookup = pending_df.set_index("OrderID")
 
@@ -666,7 +782,7 @@ elif st.session_state.page == "admin":
                 st.rerun()
 
         # ------------------------------------------
-        # DELIVERY STATUS MANAGEMENT
+        # DELIVERY MANAGEMENT
         # ------------------------------------------
 
         st.markdown("---")
@@ -679,9 +795,7 @@ elif st.session_state.page == "admin":
 
         if delivery_df.empty:
 
-            st.success(
-                "🎉 All orders have been delivered!"
-            )
+            st.success("🎉 All orders have been delivered!")
 
         else:
 
@@ -717,3 +831,171 @@ elif st.session_state.page == "admin":
 
                 st.rerun()
 
+        # ------------------------------------------
+        # MONTHLY REPORTS
+        # ------------------------------------------
+
+        st.markdown("---")
+
+        st.title("📊 Monthly Sales & Order Reports")
+
+        st.write(
+            "View and download the monthly order report. "
+            "Reports are available even when only one order "
+            "has been placed."
+        )
+
+        report_df = orders_df.copy()
+
+        report_df["ParsedOrderDate"] = pd.to_datetime(
+            report_df["OrderDateTime"],
+            errors="coerce"
+        )
+
+        valid_dates = report_df[
+            report_df["ParsedOrderDate"].notna()
+        ]
+
+        current_month = current_india_time().strftime("%Y-%m")
+
+        available_months = sorted(
+            valid_dates["ParsedOrderDate"]
+            .dt.strftime("%Y-%m")
+            .unique()
+            .tolist(),
+            reverse=True
+        )
+
+        if current_month not in available_months:
+            available_months.insert(0, current_month)
+
+        selected_month = st.selectbox(
+            "Select Report Month",
+            available_months,
+            format_func=lambda value: datetime.strptime(
+                value, "%Y-%m"
+            ).strftime("%B %Y"),
+            key="monthly_report_select"
+        )
+
+        monthly_report = valid_dates[
+            valid_dates["ParsedOrderDate"]
+            .dt.strftime("%Y-%m")
+            == selected_month
+        ].copy()
+
+        st.markdown("---")
+
+        if monthly_report.empty:
+
+            st.info(
+                "No dated orders are available for this month yet. "
+                "The report will appear as soon as an order is placed."
+            )
+
+        else:
+
+            monthly_total_orders = len(monthly_report)
+
+            monthly_sales = monthly_report[
+                "TotalAmount"
+            ].sum()
+
+            monthly_paid = monthly_report.loc[
+                monthly_report["PaymentStatus"] == "PAID",
+                "TotalAmount"
+            ].sum()
+
+            monthly_pending = monthly_report.loc[
+                monthly_report["PaymentStatus"] == "PAYMENT PENDING",
+                "TotalAmount"
+            ].sum()
+
+            monthly_delivered = (
+                monthly_report["DeliveryStatus"] == "DELIVERED"
+            ).sum()
+
+            monthly_pending_delivery = (
+                monthly_report["DeliveryStatus"] == "PENDING"
+            ).sum()
+
+            st.subheader("📈 Monthly Summary")
+
+            r1, r2, r3 = st.columns(3)
+
+            r1.metric(
+                "Total Orders",
+                str(monthly_total_orders)
+            )
+
+            r2.metric(
+                "Total Sales",
+                f"₹{int(monthly_sales)}"
+            )
+
+            r3.metric(
+                "Amount Collected",
+                f"₹{int(monthly_paid)}"
+            )
+
+            r4, r5, r6 = st.columns(3)
+
+            r4.metric(
+                "Pending Cash",
+                f"₹{int(monthly_pending)}"
+            )
+
+            r5.metric(
+                "Delivered Orders",
+                str(monthly_delivered)
+            )
+
+            r6.metric(
+                "Pending Deliveries",
+                str(monthly_pending_delivery)
+            )
+
+            st.markdown("---")
+
+            st.subheader("📋 Monthly Order Details")
+
+            display_columns = [
+                "OrderID",
+                "StudentName",
+                "ClassSection",
+                "RollNo",
+                "Items",
+                "TotalAmount",
+                "PaymentMethod",
+                "PaymentStatus",
+                "DeliveryStatus",
+                "OrderDateTime",
+                "OrderForDate",
+                "PaymentDueDate"
+            ]
+
+            monthly_display = monthly_report[
+                display_columns
+            ].copy()
+
+            st.dataframe(
+                monthly_display,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            month_label = datetime.strptime(
+                selected_month, "%Y-%m"
+            ).strftime("%B_%Y")
+
+            csv_data = monthly_display.to_csv(
+                index=False
+            ).encode("utf-8-sig")
+
+            st.download_button(
+                label="📥 Download Monthly Report (Excel/CSV)",
+                data=csv_data,
+                file_name=f"MunchMate_Report_{month_label}.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
