@@ -40,6 +40,47 @@ COLUMNS = [
 
 
 # --------------------------------------------------
+# MUNCHMATE NUTRITIONAL INFORMATION
+# Estimated values per serving (preliminary)
+# --------------------------------------------------
+
+NUTRITION_INFO = {
+    "Classic Veg Burrito": {
+        "serving": "220 g", "calories": 380, "protein": 7,
+        "carbs": 44, "fat": 20, "sugar": 7
+    },
+    "Paneer Burrito": {
+        "serving": "245 g", "calories": 545, "protein": 19,
+        "carbs": 42, "fat": 34, "sugar": 6
+    },
+    "Classic Veg Sandwich": {
+        "serving": "150 g", "calories": 250, "protein": 8,
+        "carbs": 32, "fat": 11, "sugar": 5
+    },
+    "Cheese Sandwich": {
+        "serving": "157 g", "calories": 430, "protein": 17,
+        "carbs": 29, "fat": 30, "sugar": 4
+    },
+    "Chocolate Cake Pop": {
+        "serving": "90–95 g", "calories": 320, "protein": 4,
+        "carbs": 38, "fat": 17, "sugar": 25
+    },
+    "Vanilla Cake Pop": {
+        "serving": "90–95 g", "calories": 315, "protein": 4,
+        "carbs": 41, "fat": 16, "sugar": 27
+    },
+    "Orange Juice": {
+        "serving": "200–250 ml", "calories": 130, "protein": 2,
+        "carbs": 31, "fat": 0.3, "sugar": 26
+    },
+    "Watermelon Juice": {
+        "serving": "220–250 ml", "calories": 95, "protein": 2,
+        "carbs": 23, "fat": 0.3, "sugar": 20
+    }
+}
+
+
+# --------------------------------------------------
 # DATE AND ORDERING FUNCTIONS
 # --------------------------------------------------
 
@@ -70,6 +111,46 @@ def payment_reminder(order):
         "is still pending.\n\n"
         f"Please complete the pending payment by {due_date}."
     )
+
+
+def show_nutrition_button(item_name):
+    """Display a toggleable estimated nutrition panel for one menu item."""
+    button_key = "nutrition_" + item_name.replace(" ", "_")
+    display_key = "show_" + button_key
+
+    if display_key not in st.session_state:
+        st.session_state[display_key] = False
+
+    if st.button(
+        "ℹ️ Nutrition Information",
+        key=button_key,
+        use_container_width=True
+    ):
+        st.session_state[display_key] = not st.session_state[display_key]
+
+    if st.session_state[display_key]:
+        nutrition = NUTRITION_INFO[item_name]
+
+        with st.container(border=True):
+            st.markdown(f"#### 🥗 {item_name}")
+            st.caption(
+                f"Estimated values per serving ({nutrition['serving']})"
+            )
+            st.metric("🔥 Calories", f"{nutrition['calories']} kcal")
+
+            col1, col2 = st.columns(2)
+            col1.metric("Protein", f"{nutrition['protein']} g")
+            col2.metric("Carbohydrates", f"{nutrition['carbs']} g")
+
+            col3, col4 = st.columns(2)
+            col3.metric("Total Fat", f"{nutrition['fat']} g")
+            col4.metric("Total Sugar", f"{nutrition['sugar']} g")
+
+            st.caption(
+                "These are preliminary recipe-based estimates, not "
+                "laboratory-tested values. Actual values may vary with "
+                "ingredient brands, recipes and preparation."
+            )
 
 
 # --------------------------------------------------
@@ -304,6 +385,7 @@ elif st.session_state.page == "student":
                     value=0,
                     step=1
                 )
+                show_nutrition_button("Classic Veg Burrito")
 
                 burrito_paneer = st.number_input(
                     "🌯 Paneer Burrito (₹55)",
@@ -311,6 +393,7 @@ elif st.session_state.page == "student":
                     value=0,
                     step=1
                 )
+                show_nutrition_button("Paneer Burrito")
 
                 sandwich_classic = st.number_input(
                     "🥪 Classic Veg Sandwich (₹25)",
@@ -318,6 +401,7 @@ elif st.session_state.page == "student":
                     value=0,
                     step=1
                 )
+                show_nutrition_button("Classic Veg Sandwich")
 
                 sandwich_cheese = st.number_input(
                     "🥪 Cheese Sandwich (₹35)",
@@ -325,6 +409,7 @@ elif st.session_state.page == "student":
                     value=0,
                     step=1
                 )
+                show_nutrition_button("Cheese Sandwich")
 
                 cake_choco = st.number_input(
                     "🍰 Chocolate Cake Pop (₹20)",
@@ -332,6 +417,7 @@ elif st.session_state.page == "student":
                     value=0,
                     step=1
                 )
+                show_nutrition_button("Chocolate Cake Pop")
 
                 cake_vanilla = st.number_input(
                     "🍰 Vanilla Cake Pop (₹20)",
@@ -339,6 +425,7 @@ elif st.session_state.page == "student":
                     value=0,
                     step=1
                 )
+                show_nutrition_button("Vanilla Cake Pop")
 
                 juice_orange = st.number_input(
                     "🥤 Orange Juice (₹25)",
@@ -346,6 +433,7 @@ elif st.session_state.page == "student":
                     value=0,
                     step=1
                 )
+                show_nutrition_button("Orange Juice")
 
                 juice_watermelon = st.number_input(
                     "🥤 Watermelon Juice (₹25)",
@@ -353,6 +441,7 @@ elif st.session_state.page == "student":
                     value=0,
                     step=1
                 )
+                show_nutrition_button("Watermelon Juice")
 
                 menu_counts = {
                     "Classic Veg Burrito": (burrito_classic, 45),
@@ -999,3 +1088,5 @@ elif st.session_state.page == "admin":
                 mime="text/csv",
                 use_container_width=True
             )
+
+
