@@ -247,7 +247,8 @@ if st.session_state.page == "home":
 
     logo_col1, logo_col2, logo_col3 = st.columns([1, 2, 1])
     with logo_col2:
-        st.image("munchmate_logo.png", use_container_width=True)
+        # Keep the logo compact and centered on the home page.
+        st.image("munchmate_logo.png", width=300)
 
     st.title("MunchMate")
 
