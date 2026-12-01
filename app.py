@@ -13,7 +13,7 @@ import streamlit as st
 
 st.set_page_config(
     page_title="MunchMate",
-    page_icon="🍽️",
+    page_icon="munchmate_logo.png",
     layout="wide"
 )
 
@@ -245,7 +245,11 @@ if "admin_logged_in" not in st.session_state:
 
 if st.session_state.page == "home":
 
-    st.title("🍽️ MunchMate")
+    logo_col1, logo_col2, logo_col3 = st.columns([1, 2, 1])
+    with logo_col2:
+        st.image("munchmate_logo.png", use_container_width=True)
+
+    st.title("MunchMate")
 
     st.subheader(
         "Fresh, affordable vegetarian breakfast for students"
@@ -1088,5 +1092,3 @@ elif st.session_state.page == "admin":
                 mime="text/csv",
                 use_container_width=True
             )
-
-
